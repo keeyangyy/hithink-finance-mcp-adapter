@@ -1,6 +1,6 @@
 # HiThink Finance MCP Adapter
 
-这是一个非官方、供个人部署的 Cloudflare Worker，为[同花顺官方六个 MCP 入口](https://fuyao.aicubes.cn/docs/mcp/overview/)提供 OAuth。客户端只保存 Worker 令牌，Worker 用专用 GitHub OAuth App 确认本人身份，用同花顺 API Key 向固定上游发起请求。六个入口共用 `finance:read` 权限和账号额度。
+这是一个非官方、供个人部署的 Cloudflare Worker，为[同花顺官方六个 MCP 入口](https://fuyao.aicubes.cn/docs/mcp/overview/)提供 OAuth。客户端只保存 Worker 令牌，Worker 用专用 GitHub OAuth App 确认本人身份，用同花顺 API Key 向固定上游发起请求。六个入口共用账号额度和 `finance:read` 权限名。新客户端按入口申请授权，原有 `/mcp` 整组授权仍兼容。
 
 ## 连接
 
@@ -14,6 +14,25 @@
 | hithink-finance-fund | /mcp/fund | 基金 |
 | hithink-finance-futures | /mcp/futures | 期货 |
 | hithink-finance-options | /mcp/options | 期权 |
+
+## 第三方客户端接入
+
+已部署的服务支持 Streamable HTTP、OAuth 动态客户端注册和 PKCE S256。将示例域名替换为部署方提供的域名。客户端不需要上游密钥，也不要配置静态 Authorization 请求头。
+
+以 Reasonix Studio 为例，在 TOML 配置中添加以下条目。
+
+```toml
+[[plugins]]
+name = "hithink-finance-meta"
+type = "http"
+url = "https://worker.example/mcp/meta"
+```
+
+1. 重新加载配置，在 MCP 面板发起登录，或运行 `reasonix mcp auth hithink-finance-meta`。其他支持上述协议的客户端选择 OAuth 自动发现。若需手填范围，使用 `finance:read`。
+2. 核对浏览器中显示的回调地址和访问范围。客户端名称由申请方自报，只批准自己刚发起的连接。使用部署方允许的 GitHub 账号登录。
+3. 在 MCP 面板重连。先搜索贵州茅台，确认返回 600519.SH。其他数据域分别添加表中的完整路径。
+
+支持注册的 HTTPS 回调和本机 HTTP 回调（127.0.0.1、localhost、[::1]），包括动态端口。注册时和授权时的完整地址必须一致。仅支持自定义 URI 协议或静态令牌的客户端无法直接使用此流程。GitHub OAuth App 的回调始终为 Worker 的 `/callback`。
 
 ## 部署与维护
 
@@ -51,4 +70,4 @@ PowerShell 7 用户也可以用 `./setup-secrets.ps1` 替代最后两条命令�
 
 上游固定为 https://fuyao.aicubes.cn ，只接受表内路径及 GET、POST、DELETE。按白名单传递协议头和响应流。上游 HTTP 401、403、重定向统一返回 502，避免误触发客户端 OAuth。工具名、参数和结果由上游维护，新增业务域需要更新路径白名单。只限单个 GitHub 账号使用。
 
-生产回调仅允许 ChatGPT。下线时断开连接，撤销专用授权并移除该 Worker 和专用 KV，注意其他客户端可能共用同花顺 API Key。
+下线时断开连接，撤销专用授权并移除该 Worker 和专用 KV，注意其他客户端可能共用同花顺 API Key。
