@@ -1,6 +1,8 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider'
 export interface Env {
   ORIGIN:string
+  UPSTREAM:string
+  ROUTES:string
   GITHUB_CLIENT_ID:string
   GITHUB_CLIENT_SECRET:string
   ALLOWED_GITHUB_USER_ID:string

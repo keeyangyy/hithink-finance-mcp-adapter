@@ -60,15 +60,17 @@ test('GitHub identity outside allowlist is rejected',async()=>{
     assert.equal(completed,false)
   } finally {globalThis.fetch=originalFetch}
 })
-import {proxy,routes} from '../src/proxy.ts'
+import {normalizeUpstream,parseRoutes,proxy} from '../src/proxy.ts'
 const base='https://worker.example'
+const upstream='https://fuyao.aicubes.cn'
+const routes=parseRoutes('a-share,a-share-index,meta,fund,futures,options')
 assert.equal(routes.size,6)
 for(const path of routes) test(path,async()=>{
   const body=JSON.stringify({jsonrpc:'2.0',method:'tools/list',id:1})
   const request=new Request(base+path,{method:'POST',body,headers:{
     authorization:'Bearer fixture',cookie:'ignore','x-api-key':'wrong','mcp-session-id':'session'}})
-  const res=await proxy(request,'test',async(url,init)=>{
-    assert.equal(url,'https://fuyao.aicubes.cn'+path)
+  const res=await proxy(request,'test',upstream,routes,async(url,init)=>{
+    assert.equal(url,upstream+path)
     assert.equal(init.redirect,'manual')
     assert.equal(init.headers.get('x-api-key'),'test')
     assert.equal(init.headers.get('authorization'),null)
@@ -82,9 +84,27 @@ for(const path of routes) test(path,async()=>{
   assert.equal(await res.text(),'data: {}\n\n')
 })
 for(const status of [301,401,403,429,500]) test('upstream '+status,async()=>{
-  const res=await proxy(new Request(base+'/mcp/meta'),'test',async()=>new Response(null,{status}))
+  const res=await proxy(new Request(base+'/mcp/meta'),'test',upstream,routes,async()=>new Response(null,{status}))
   assert.equal(res.status,status<429?502:status)
 })
 for(const path of ['/mcp/other','/mcp/meta?url=evil','/mcp/meta/extra']) test('deny '+path,async()=>{
-  assert.equal((await proxy(new Request(base+path),'test',async()=>assert.fail())).status,404)
+  assert.equal((await proxy(new Request(base+path),'test',upstream,routes,async()=>assert.fail())).status,404)
+})
+test('configured upstream and routes can be swapped',async()=>{
+  const custom=parseRoutes('docs,search')
+  assert.ok(!custom.has('/mcp/meta'))
+  const res=await proxy(new Request(base+'/mcp/docs'),'test','https://upstream.example',custom,async(url)=>{
+    assert.equal(url,'https://upstream.example/mcp/docs')
+    return new Response('ok')
+  })
+  assert.equal(res.status,200)
+  assert.equal((await proxy(new Request(base+'/mcp/meta'),'test','https://upstream.example',custom,async()=>assert.fail())).status,404)
+})
+test('invalid upstream or route config is rejected',()=>{
+  assert.throws(()=>parseRoutes(''))
+  assert.throws(()=>parseRoutes('docs,../admin'))
+  assert.throws(()=>normalizeUpstream('http://upstream.example'))
+  assert.throws(()=>normalizeUpstream('https://upstream.example/path'))
+  assert.throws(()=>normalizeUpstream(''))
+  assert.equal(normalizeUpstream('https://upstream.example/'),'https://upstream.example')
 })

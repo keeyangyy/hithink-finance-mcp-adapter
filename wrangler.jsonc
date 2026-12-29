@@ -13,6 +13,8 @@
   },
   "vars": {
     "ORIGIN": "",
+    "UPSTREAM": "https://fuyao.aicubes.cn",
+    "ROUTES": "a-share,a-share-index,meta,fund,futures,options",
     "GITHUB_CLIENT_ID": "",
     "ALLOWED_GITHUB_USER_ID": ""
   },

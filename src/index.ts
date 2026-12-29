@@ -1,13 +1,17 @@
 import { OAuthAuthorizationServer, OAuthResourceServer } from '@cloudflare/workers-oauth-provider'
 import { authorize,type Env } from './auth.ts'
-import { proxy, routes } from './proxy.ts'
+import { normalizeUpstream, parseRoutes, proxy } from './proxy.ts'
 
 export default {
   async fetch(req:Request,env:Env,ctx:ExecutionContext) {
     const url=new URL(req.url)
-    if(url.origin!==env.ORIGIN ||
+    if(url.origin!==env.ORIGIN || !env.UPSTREAM || !env.ROUTES ||
       !env.GITHUB_CLIENT_ID || !/^\d+$/.test(env.ALLOWED_GITHUB_USER_ID))
       return new Response('Not configured',{status:503})
+    let routes:Set<string>
+    let upstream:string
+    try { routes=parseRoutes(env.ROUTES); upstream=normalizeUpstream(env.UPSTREAM) }
+    catch { return new Response('Not configured',{status:503}) }
     // Keep the original audience for existing ChatGPT grants. Desktop clients
     // such as Reasonix require metadata matching the exact configured endpoint.
     const root=env.ORIGIN+'/mcp'
@@ -34,7 +38,7 @@ export default {
           if(!routes.has(path) || context.props?.userId!==bindings.ALLOWED_GITHUB_USER_ID)
             return new Response('Forbidden',{status:403})
           if(!bindings.HITHINK_FINANCE_API_KEY) return new Response('Upstream not configured',{status:503})
-          return proxy(request,bindings.HITHINK_FINANCE_API_KEY)
+          return proxy(request,bindings.HITHINK_FINANCE_API_KEY,upstream,routes)
         }}
       })
       const response=await resource(env.ORIGIN+path).fetch(req,env,ctx)

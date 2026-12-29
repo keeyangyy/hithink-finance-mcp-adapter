@@ -1,6 +1,6 @@
 # HiThink Finance MCP Adapter
 
-这是一个非官方、供个人部署的 Cloudflare Worker，为[同花顺官方六个 MCP 入口](https://fuyao.aicubes.cn/docs/mcp/overview/)提供 OAuth。客户端只保存 Worker 令牌，Worker 用专用 GitHub OAuth App 确认本人身份，用同花顺 API Key 向固定上游发起请求。六个入口共用账号额度和 `finance:read` 权限名。新客户端按入口申请授权，原有 `/mcp` 整组授权仍兼容。
+这是一个非官方、供个人部署的 Cloudflare Worker，为[同花顺官方六个 MCP 入口](https://fuyao.aicubes.cn/docs/mcp/overview/)提供 OAuth。客户端只保存 Worker 令牌，Worker 用专用 GitHub OAuth App 确认本人身份，用同花顺 API Key 向部署配置的上游发起请求。六个入口共用账号额度和 `finance:read` 权限名。新客户端按入口申请授权，原有 `/mcp` 整组授权仍兼容。
 
 ## 连接
 
@@ -52,6 +52,8 @@ npx wrangler kv namespace create hithink-finance-oauth
 | `ORIGIN` | 例如 `https://hithink-finance.<subdomain>.workers.dev`，末尾无斜线 |
 | `GITHUB_CLIENT_ID` | [创建 GitHub OAuth App](https://github.com/settings/applications/new) 后获得的公开 Client ID。主页填 ORIGIN，回调填 ORIGIN 加 `/callback` |
 | `ALLOWED_GITHUB_USER_ID` | 唯一允许访问的 GitHub 账号数字 ID，以字符串填写。已登录 GitHub CLI 时可用 `gh api user --jq .id` 查询 |
+| `UPSTREAM` | 上游源地址，模板默认 `https://fuyao.aicubes.cn`；换源时修改，须为无路径的 HTTPS 源 |
+| `ROUTES` | 启用的路径名，逗号分隔，每个名称对应 `/mcp/<名称>`；模板默认 `a-share,a-share-index,meta,fund,futures,options` |
 
 检查、部署并按提示分别输入两个密钥。不要将密钥放进配置文件或命令参数。
 
@@ -68,6 +70,6 @@ PowerShell 7 用户也可以用 `./setup-secrets.ps1` 替代最后两条命令�
 
 ## 边界
 
-上游固定为 https://fuyao.aicubes.cn ，只接受表内路径及 GET、POST、DELETE。按白名单传递协议头和响应流。上游 HTTP 401、403、重定向统一返回 502，避免误触发客户端 OAuth。工具名、参数和结果由上游维护，新增业务域需要更新路径白名单。只限单个 GitHub 账号使用。
+上游地址由 `UPSTREAM` 配置，路径白名单由 `ROUTES` 配置（默认同花顺官方上游及表内六条路径），只接受白名单内路径及 GET、POST、DELETE。按白名单传递协议头和响应流。上游 HTTP 401、403、重定向统一返回 502，避免误触发客户端 OAuth。工具名、参数和结果由上游维护，换源或新增业务域只需更新部署配置，无需修改代码。只限单个 GitHub 账号使用。
 
 下线时断开连接，撤销专用授权并移除该 Worker 和专用 KV，注意其他客户端可能共用同花顺 API Key。
