@@ -53,9 +53,9 @@ npx wrangler kv namespace create hithink-finance-oauth
 | `GITHUB_CLIENT_ID` | [创建 GitHub OAuth App](https://github.com/settings/applications/new) 后获得的公开 Client ID。主页填 ORIGIN，回调填 ORIGIN 加 `/callback` |
 | `ALLOWED_GITHUB_USER_ID` | 唯一允许访问的 GitHub 账号数字 ID，以字符串填写。已登录 GitHub CLI 时可用 `gh api user --jq .id` 查询 |
 | `UPSTREAM` | 上游源地址，模板默认 `https://fuyao.aicubes.cn`；换源时修改，须为无路径的 HTTPS 源 |
-| `ROUTES` | 启用的路径名，逗号分隔，每个名称对应 `/mcp/<名称>`；模板默认 `a-share,a-share-index,meta,fund,futures,options` |
+| `ROUTES` | 启用的路径名，逗号分隔，每个名称对应 `/mcp/<名称>`；名称只能使用小写字母、数字和连字符。模板默认 `a-share,a-share-index,meta,fund,futures,options` |
 
-检查、部署并按提示分别输入两个密钥。不要将密钥放进配置文件或命令参数。
+检查、部署并写入两个密钥：`GITHUB_CLIENT_SECRET` 为 GitHub OAuth App 的 Secret，`HITHINK_FINANCE_API_KEY` 为[同花顺 API Key](https://fuyao.aicubes.cn/admin/)。不要将密钥放进配置文件或命令参数。缺少任一 vars 或密钥时服务返回 503。
 
 ```sh
 npm run check
